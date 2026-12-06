@@ -314,3 +314,86 @@
                     const history = Array.isArray(data?.history)
                         ? data.history
                         : (Array.isArray(data) ? data : []);
+
+                    if (!history.length) {
+                        document.getElementById('chartLoading').innerText = 'No historical price points returned.';
+                        return;
+                    }
+
+                    document.getElementById('chartLoading').innerText = '';
+                    const labels = history.map(p => new Date(p.t * 1000).toLocaleDateString());
+                    const yesValues = history.map(p => Number((p.p * 100).toFixed(2)));
+                    const noValues = history.map(p => Number((100 - p.p * 100).toFixed(2)));
+
+                    function renderChart(outcome) {
+                        if (priceChart) {
+                            priceChart.destroy();
+                            priceChart = null;
+                        }
+                        const isYes = outcome === 'yes';
+                        const ctx = document.getElementById('priceChart').getContext('2d');
+                        priceChart = new Chart(ctx, {
+                            type: 'line',
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    label: isYes ? `${e.outcomes[0] || 'Yes'} Probability %` : `${e.outcomes[1] || 'No'} Probability %`,
+                                    data: isYes ? yesValues : noValues,
+                                    borderColor: isYes ? '#00ffcc' : '#ff4d6d',
+                                    backgroundColor: isYes ? 'rgba(0,255,204,0.1)' : 'rgba(255,77,109,0.1)',
+                                    borderWidth: 2,
+                                    pointRadius: 0,
+                                    fill: true,
+                                    tension: 0.3
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: { legend: { labels: { color: 'white' } } },
+                                scales: {
+                                    x: { ticks: { color: '#888', maxTicksLimit: 6 }, grid: { color: '#2d3246' } },
+                                    y: { ticks: { color: '#888', callback: v => v + '%' }, grid: { color: '#2d3246' } }
+                                }
+                            }
+                        });
+                    }
+
+                    document.getElementById('chartToggle').innerHTML = `
+                        <button id="btnYes" onclick="window._toggleChart('yes')"
+                            style="background:#00ffcc; color:#000; border:none; border-radius:8px; padding:6px 18px; font-weight:bold; margin-right:8px; cursor:pointer;">
+                            ${e.outcomes[0] || 'Yes'}
+                        </button>
+                        <button id="btnNo" onclick="window._toggleChart('no')"
+                            style="background:#2d3246; color:#fff; border:none; border-radius:8px; padding:6px 18px; font-weight:bold; cursor:pointer;">
+                            ${e.outcomes[1] || 'No'}
+                        </button>
+                    `;
+
+                    window._toggleChart = (outcome) => {
+                        document.getElementById('btnYes').style.background = outcome === 'yes' ? '#00ffcc' : '#2d3246';
+                        document.getElementById('btnYes').style.color = outcome === 'yes' ? '#000' : '#fff';
+                        document.getElementById('btnNo').style.background = outcome === 'no' ? '#ff4d6d' : '#2d3246';
+                        document.getElementById('btnNo').style.color = outcome === 'no' ? '#000' : '#fff';
+                        renderChart(outcome);
+                    };
+
+                    renderChart('yes');
+                })
+                .catch(() => {
+                    document.getElementById('chartLoading').innerText = 'Could not load chart history.';
+                });
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+        }
+
+        fetchMarkets();
+        document.getElementById('searchBox').addEventListener('input', () => {
+            renderEvents(cachedRawData);
+        });
+        setInterval(fetchMarkets, 30000);
+    </script>
+</body>
+</html>
